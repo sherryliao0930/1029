@@ -637,7 +637,12 @@ function escapeHTML(str) {
 const fmt = n => Math.round(n).toString();
 // 有日期、且在 config.periodStart（含）之後才算「這一段」；沒日期的（朗讀1、國習1…）歸舊範圍
 const PERIOD_KEY = (() => { const [m, d] = config.periodStart.split('/').map(Number); return (m >= 8 ? m : m + 12) * 100 + d; })();
-const isCurrent = r => r.dateKey !== null && r.dateKey >= PERIOD_KEY;
+// 朗讀例外：舊的是「朗讀1」～「朗讀12」；之後上架的（如「國7朗讀1」「朗讀13」）一律算新成績
+const OLD_READ = /^朗讀(\d+)$/;
+const isCurrent = r => {
+  if (r.group === '朗讀') { const m = String(r.name).trim().match(OLD_READ); return !(m && +m[1] <= 12); }
+  return r.dateKey !== null && r.dateKey >= PERIOD_KEY;
+};
 const fmtExact = n => String(+Number(n).toFixed(2));
 const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
 
