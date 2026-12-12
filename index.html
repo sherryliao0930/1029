@@ -155,6 +155,26 @@
   .rd-legend i{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:-1px}
   .rd-legend .sw-me{background:rgba(166,27,34,.15);border:2px solid var(--red)}
   .rd-legend .sw-cls{height:0;border-top:2px dashed var(--ink-3);vertical-align:3px}
+  /* 自主閱讀篇數排行：本人用印章紅，其他同學淡色 */
+  .rk{--nm:64px;--val:84px;margin:14px 0 12px;padding:14px 10px 12px;background:#fff;border:1px solid var(--line-2);border-radius:2px}
+  .rk-title{text-align:center;font-size:15px;letter-spacing:.05em}
+  .rk-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 14px;margin:4px 0 0;font-size:11px;color:var(--ink-2)}
+  .rk-legend i{display:inline-block;width:14px;height:8px;margin-right:5px}
+  .rk-plot{position:relative;padding-top:26px}
+  .rk-avg{position:absolute;top:8px;bottom:0;left:var(--nm);right:var(--val);pointer-events:none}
+  .rk-avg>i{position:absolute;top:0;bottom:0;border-left:1px dashed var(--ink-3)}
+  .rk-avg em{position:absolute;top:-5px;left:5px;font-style:normal;font-size:11px;color:var(--ink-2);white-space:nowrap}
+  .rk-row{display:flex;align-items:center;height:19px}
+  .rk-name{flex:none;width:var(--nm);padding-right:8px;text-align:right;font-size:13px;font-weight:700;color:var(--red);white-space:nowrap}
+  .rk-track{flex:1;min-width:0;margin-right:var(--val);display:flex;align-items:center;height:11px;position:relative}
+  .rk-track i{flex:none;height:100%}
+  .rk-track b{flex:none;position:relative;z-index:1;margin-left:4px;padding:1px 1px;background:#fff;font-weight:400;font-size:11px;line-height:1;color:var(--ink-3);white-space:nowrap}
+  .rk-track b small{font-size:10px}
+  .rk .v{background:#C3A19B} .rk .x{background:#EADCD8}
+  .rk .me .v,.rk-legend .v{background:var(--red)} .rk .me .x,.rk-legend .x{background:#E0AAA6}
+  .rk-row.me{height:26px;background:var(--red-soft)}
+  .rk-row.me .rk-track{height:15px}
+  .rk-row.me b{background:var(--red-soft);font-size:13px;font-weight:700;color:var(--red)}
   .rd-note{font-size:12px;color:var(--ink-3);margin-top:4px}
   .overview .k{font-size:12px;color:var(--ink-2);letter-spacing:.15em;white-space:nowrap}
   .overview .v{font-family:var(--serif);font-weight:900;font-size:28px;line-height:1.25;font-variant-numeric:tabular-nums}
@@ -455,6 +475,7 @@ let currentCounts = []; // 篇數這類計數欄位：只列出來，不算平�
 let currentExams = [];  // 月考五科
 let currentSubject = '國語';
 let currentClassStability = null;
+let currentReading = null; // 全班自主閱讀篇數（匿名，只標出本人）
 let teacherPassword = 'teacher123';
 
 // ---------- 讀取 ----------
@@ -842,9 +863,23 @@ function renderGroup(no, name, list) {
         <span>${escapeHTML(k.label)}</span>
         <b>${escapeHTML(k.value)}${k.unit ? `<small>${k.unit}</small>` : ''}</b>
       </div>`; }).join('')}</div>` : ''}
-      ${name === '閱讀理解' && config.readingChart ? `<figure class="read-chart"><a href="${config.readingChart}" target="_blank" rel="noopener"><img src="${config.readingChart}" alt="609 班每日平均有效自主閱讀篇數（雙週）" loading="lazy"></a></figure>` : ''}
+      ${name === '閱讀理解' && currentReading ? readingChart(currentReading) : name === '閱讀理解' && config.readingChart ? `<figure class="read-chart"><a href="${config.readingChart}" target="_blank" rel="noopener"><img src="${config.readingChart}" alt="609 班每日平均有效自主閱讀篇數（雙週）" loading="lazy"></a></figure>` : ''}
     </div>
   </details>`;
+}
+
+// 全班自主閱讀篇數：其他同學只有長條和篇數，姓名只標本人（Code.gs 送來的資料本來就沒有別人的姓名）
+function readingChart(rows) {
+  const max = Math.max(1, ...rows.map(r => r.v + r.x)), avg = mean(rows.map(r => r.v));
+  const pc = n => (n / max * 100).toFixed(2) + '%';
+  return `<div class="rk">
+    <div class="rk-title">609 班自主閱讀篇數</div>
+    <div class="rk-legend"><span><i class="v"></i>有效</span><span><i class="x"></i>無效（太快或答對率未達 50%）</span></div>
+    <div class="rk-plot">
+      <div class="rk-avg"><i style="left:${pc(avg)}"><em>全班平均 ${fmt(avg)} 篇</em></i></div>
+      ${rows.map(r => `<div class="rk-row${r.me ? ' me' : ''}"><span class="rk-name">${r.me ? escapeHTML($('student-name').textContent) : ''}</span><span class="rk-track"><i class="v" style="width:${pc(r.v)}"></i><i class="x" style="width:${pc(r.x)}"></i><b>${fmt(r.v)}<small>（+${fmt(r.x)}）</small></b></span></div>`).join('')}
+    </div>
+  </div>`;
 }
 
 function renderRow(r) {
@@ -898,6 +933,7 @@ async function handleQuery(e) {
   currentCounts = all.filter(r => COUNT_COL.test(r.name));
   const stabs = res.sheets.map(sh => sh.classStability).filter(v => v != null);
   currentClassStability = stabs.length ? mean(stabs) : null;
+  currentReading = res.sheets.map(sh => sh.reading).find(r => r && r.length) || null;
   querySection.classList.add('hidden');
   resultSection.classList.remove('hidden');
   renderResult();
