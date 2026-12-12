@@ -639,9 +639,13 @@ const fmt = n => Math.round(n).toString();
 const PERIOD_KEY = (() => { const [m, d] = config.periodStart.split('/').map(Number); return (m >= 8 ? m : m + 12) * 100 + d; })();
 // 朗讀例外：舊的是「朗讀1」～「朗讀12」；之後上架的（如「國7朗讀1」「朗讀13」）一律算新成績
 const OLD_READ = /^朗讀(\d+)$/;
+const OLD_WORK = /^([國數])[語學]?習作?(\d+)/, OLD_WORK_LAST = { 國: 6, 數: 5 };
 const isCurrent = r => {
   if (r.group === '朗讀') { const m = String(r.name).trim().match(OLD_READ); return !(m && +m[1] <= 12); }
-  return r.dateKey !== null && r.dateKey >= PERIOD_KEY;
+  if (r.dateKey !== null) return r.dateKey >= PERIOD_KEY;
+  // 習作沒有日期，看課次：國習1–6、數習1–5 是舊範圍，之後的（國習7、數習6 起）都算新成績
+  const w = String(r.name).trim().match(OLD_WORK);
+  return !!w && +w[2] > OLD_WORK_LAST[w[1]];
 };
 const fmtExact = n => String(+Number(n).toFixed(2));
 const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
@@ -844,7 +848,10 @@ function renderGroup(no, name, list) {
 }
 
 function renderRow(r) {
-  const nm = `<span class="nm" title="${escapeHTML(r.name)}">${escapeHTML(r.title)}${r.date ? `<em>${r.date}</em>` : ''}</span>`;
+  // 「線上測驗」小類裡不重複寫「線上測驗」，只留單元名稱；沒有單元名稱的就只寫日期
+  const short = r.group === '線上測驗' ? r.title.replace(/^線上測驗\s*[：:]?\s*/, '') : r.title;
+  const label = short || r.date || r.title;
+  const nm = `<span class="nm" title="${escapeHTML(r.name)}">${escapeHTML(label)}${r.date && short ? `<em>${r.date}</em>` : ''}</span>`;
   if (r.status === 'text') return `<div class="row">${nm}<span class="txt">${escapeHTML(r.score)}</span></div>`;
   const sc = r.status === 'score'
     ? `<span class="sc">${fmt(r.value)}</span>`
